@@ -1,4 +1,7 @@
-Welcome to the rtl_433 wiki!
+# Welcome to the rtl_433 wiki!
 
-How to...
-* [[Add a new remote device|Adding-a-new-remote-device]]
+## Technical details about the inner workings of rtl_433
+* [[OOK Signal Demodulation]]
+
+## How to...
+* [[Add a new remote device|Adding a new remote device]]
