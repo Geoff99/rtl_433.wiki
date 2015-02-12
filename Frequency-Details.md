@@ -23,3 +23,5 @@ signals that are outside our sampling range but still inside the 2MHz
 range. In most cases getting these aliasing signal components will 
 destroy the received signal. For OOK signals this is not the case so we 
 get more range "for free". 
+
+(Originally posted to the [Google Group](https://groups.google.com/forum/#!forum/rtl_433) by [Benjamin Larsen](https://github.com/merbanan))
