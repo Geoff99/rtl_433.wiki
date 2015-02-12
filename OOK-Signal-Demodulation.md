@@ -33,7 +33,7 @@ We then do the following substitution:
 
 And then the following calculation step: 
 
-`R(t) = I(t)<sup>2</sup> + Q(t)^2 = A*sin(x)*A*sin(x) + -A*cos(x)*-A*cos(x) = A^2*sin^2(x) + A^2*cos^2(x) = A^2(sin^2(x) + cos^2(x))` 
+`R(t) = I(t)^2 + Q(t)^2 = A*sin(x)*A*sin(x) + -A*cos(x)*-A*cos(x) = A^2*sin^2(x) + A^2*cos^2(x) = A^2(sin^2(x) + cos^2(x))` 
 
 Here we now use the Pythagorean identity `sin^2(x) + cos^2(x) = 1`. 
 
