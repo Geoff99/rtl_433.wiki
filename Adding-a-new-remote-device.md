@@ -15,10 +15,11 @@ This will create equivalent repositories under your account.
 
 **sudo apt-get git**
 
-##Use "git clone" to download the code to your home PC.**
+### Use "git clone" to download the code to your home PC
 
-git clone https://github.com/ukshady/rtl_433.git
-git clone https://github.com/ukshady/rtl_433_tests.git
+**git clone https://github.com/YOUR-NAME/rtl_433.git**
+
+**git clone https://github.com/YOUR-NAME/rtl_433_tests.git**
 
 Generally, origin should be your github repo (a fork of merbanan/rtl_433_tests).   Typically when you clone the repository locally to do development, you are cloning your fork on github that you have permission to push to.   After you push changes to a branch of your github repo, you use github's web interface to create a pull request.
 
