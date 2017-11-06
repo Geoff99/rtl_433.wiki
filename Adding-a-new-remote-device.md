@@ -93,4 +93,4 @@ Units of _limit data are in microseconds, and values are given by the -a option.
 Generally, origin should be your github repo (a fork of merbanan/rtl_433_tests).   Typically when you clone the repo locally to do development, you are cloning your fork on github that you have permission to push to.   After you push changes to a branch of your github repo, you use github's web interface to create a pull request.
 
 ### Tutorial
-[https://enavarro.me/ajouter-un-decodeur-ask-a-rtl_433.html](A good helper, in french)
+[A good helper, in french](https://enavarro.me/ajouter-un-decodeur-ask-a-rtl_433.html)
