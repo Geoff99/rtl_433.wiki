@@ -39,7 +39,7 @@ using **rtl_433 -a -t** record samples to the new directory path.
 Now add & then commit your radio samples to your local repository 
 
 You can propose changes (add it to the Index) using
-**git add ***
+**git add**
 
 To record a comment for your changed files use:
 **git commit -m "New device recording for prologue device"**
