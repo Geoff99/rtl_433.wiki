@@ -1,17 +1,17 @@
 ## UNFINISHED WORK IN PROGRESS
 
-### Deciphering Digitech XC-0324 transmissions and creating a rtl_433 decoder
+## Deciphering Digitech XC-0324 transmissions and creating a rtl_433 decoder
 
-#### Introduction
+### 1. Introduction
 
-This README.md file 
+This README  
 
 * documents the protocol used by the Digitech XC-0324 temperature sensor
-and then 
+  ,and then 
 * continues with a "tutorial for my future self" about how the
-`xc0324_callback` handler was developed.  
+  `xc0324_callback` handler was developed.
 
-The tutorial is
+The tutorial was
 written "by a newbie, for a newbie" so may well be too verbose for
 people with experience, either as a developer or with SDR.  But it might
 be useful as starting point for someone who has just come across `rtl_433`
@@ -42,6 +42,9 @@ the tutorial.  Specifically it covers:
   produce useful csv files, and
 * the strategy I followed to reverse engineer the XC-0324 protocol, or
   in other words **why** I wanted csv files and how I used them.
+* Along the way it provides a gentle introduction to just a few 
+  of the many useful functions available in the `rtl_433` codebase.
+  
 
 It is written as if I knew what I was doing - but of course that is far
 from the truth, so I have included a section which contains a selection
@@ -63,9 +66,9 @@ PS The tutorial assumes that you :
 or if not, are happy enough to learn through trial, error and internet
 searches.
 
-#### The XC-0324 device protocol
+### 2. The XC-0324 device protocol
 
-###### For those who like to know the answer first
+##### For those who like to know the answer first
 
 Each XC-0324 sensor transmits a pulse every 60 seconds, on frequency of
 (approx) 433.920 MHz.
@@ -116,7 +119,7 @@ A 48 bit message consists of :
       positioned bits in the real message.
 
 
-### A strategy for reverse engineering a device
+### 3. A strategy for reverse engineering a device
 
 #### Overview
 
@@ -138,8 +141,8 @@ the gameplan is:
 
     * Batch process the test files to produce csv files, using
       preliminary versions of the device handler,
-    * Edit (or cut and paste) the recorded "true" values into the csv
-      file,
+    * Open in a spreadsheet package and edit (or cut and paste) 
+      the recorded "true" values into the csv       file,
     * Sort into temperature order,
     * Look for recognisable patterns in the data bits
     * Form a hypothesis about how (part of) the message might be encoded
@@ -154,7 +157,7 @@ Each of these steps is covered in detail below, but first ...
 #### Some (really useful) references
 
 Since these are in the nature of "things I wish I had known **before** ..."
-I'll include these references here.  It also means I can refer to
+I'll include them here.  It also means I can refer to
 them if necessary, rather than repeating information which has already
 been covered by others more knowledgeable than me.
 
@@ -194,15 +197,15 @@ and advice certainly isn't.
 
 5 - The **Audacity** project website. Audacity is great software for looking at
 the waveform of individual saved ".cu8" test files. As explained (with
-pictures) in the French blog :
-
-* import the .cu8 file as a raw sample,
-* nominate "no-endianess",
-* set the correct sampling frequency (250000 Hz) to get a valid timescale,
-  then
-* zoom in and see the individual pulses
-* (and even the I and Q components of your signal as the left and right
-  stereo channels).
+pictures) in the 
+ French blog :
+   - import the .cu8 file as a raw sample,
+   - nominate "no-endianess",
+   - set the correct sampling frequency (250000 Hz) to get a valid timescale,
+   then
+   - zoom in and see the individual pulses
+   - (and even the I and Q components of your signal as the left and right
+     stereo channels).
 
 * [Audacity](https://www.audacityteam.org/)
 
@@ -226,9 +229,9 @@ covered now.
 * [RaysHobbies 3](https://rayshobby.net/wordpress/reverse-engineer-wireless-temperature-humidity-rain-sensors-part-3/)
 
 8 - Last, but far from least, there is a lot that can be learnt from
-browsing the **source code of rtl_433 itself**. (There are weblinks
+browsing the **source code of rtl_433 itself**. (There are some weblinks
 below, but they are also there in your local cloned copy of the
-rtl_433 repository!)
+rtl_433 repository.)
 
 * Why not begin with an example that provides a template for a new
   device handler **and** includes **lots** of helpful comments about
@@ -250,11 +253,11 @@ rtl_433 repository!)
   * [rtl_433 : include/decoder_util.h](https://github.com/merbanan/rtl_433/blob/master/include/decoder_util.h)
 * In fact it is well worth browsing all the header files, just to get 
   an idea of the types of functions that `rtl_433` already provides.
-  Don't worry if they don't make much sense to you to begin with ! I 
+  Don't worry if they don't make much sense to you to begin with. I 
   certainly couldn't follow them at first - there's a lot of clever stuff in there.
   But later on, when I hit a particular deciphering problem, I
-  "remembered" that I'd seen something that "sounded" like that, and 
-  investigated further.
+  "remembered" that I'd seen something that "sounded" a bit like 
+  that, and investigated further.
 
 #### Reverse engineering a device, step by step advice
 
@@ -302,9 +305,9 @@ The mechanics of this are easy as well - `mkdir` and then `cd` to your
 chosen test data sub-directory and run `<path>/rtl_433 -a -t -f <frequency>`.
 (You'll need to specify the `<path>` to where *your* compiled copy of 
 the `rtl_433` executable lives, of course. For brevity I'll omit the `<path>` 
-for the rest of the tutorial).
+for the rest of the tutorial, and just write `./rtl_433`).
 
-Use `rtl_433 -h` to see other arguments you might like to use (and of
+Use `./rtl_433 -h` to see other arguments you might like to use (and of
 course, try `rtl_433 -G -f <frequency>` first - you might well be lucky
 and find your device has already has a callback handler).
 
@@ -462,34 +465,39 @@ my suspicions about the "bad" sensor.
 
 `rtl_433` includes a special *flex*-ible decoder, invoked using
 `rtl_433 -X` followed by appropriate parameters which specify what type
-of decoding you want to apply.  Run with `-X help` sends
-explanatory help text to your screen!  From that output you find
+of decoding you want to apply.  Runnig with `-X help` sends
+explanatory help text about the flex decoder to your screen.
+From that output you find
 
->  \<spec\> is "key=value[,key=value...]"
->  Common keys are:
->          name=\<name\> (or: n=\<name\>)
->          modulation=\<modulation\> (or: m=\<modulation\>)
+```
+Use -X <spec> to add a flexible general purpose decoder.
 
+<spec> is "key=value[,key=value...]"
+Common keys are:
+        name=<name> (or: n=<name>)
+        modulation=<modulation> (or: m=<modulation>)
+        short=<short> (or: s=<short>)
+        long=<long> (or: l=<long>)
+        ...
+```
 with each of those components further explained on the screen.
 
 For the digitech XC-0324, with information as found above, I ran :
 
-- [ ] TODO Make sure I have the latest parameters 
-
 ```
-rtl_433 -X "MYFIRSTTEST:OOK_PPM:760:1200:2400 <path_to_test_data>/g*.cu8"
+./rtl_433 -X "n=MYFIRSTTEST,m=OOK_PPM,s=520,l=1000,r=3000" -r <path_to_test_data>/g*.cu8
 ```
 
 I could equally well have had a look a live transmissions, by running
 
 ```
-./rtl_433 -X "LIVETEST:OOK_PPM:760:1200:2400" -f 433922000
+./rtl_433 -X "n=LIVETEST,m=OOK_PPM,s=520,l=1000,r=3000" -f 433922000
 ```
 
 By default, output comes out in csv format, and looks something like this.
 
 ```
-@0.000000s :	MYFIRSTTEST 	:	1 	:	1 	:	[	:	148 	:	5f64f440800f17d93d102003c5f64f440800f] 	:	[{148}5f64f440800f17d93d102003c5f64f440800f]
+@0.000000s : MYFIRSTTEST :	1 	:	1 	:	[	:	148 	:	5f64f440800f17d93d102003c5f64f440800f] 	:	[{148}5f64f440800f17d93d102003c5f64f440800f]
 ```
 
 If you add the `-F json` option to the end of the call, the output
@@ -502,16 +510,23 @@ what you are looking at :-)
 
 This is a pretty quick and neat way of testing out the modulation
 parameters, and getting a first look (in hex format) at the
-transmissions from your device.  If you get output, it means you have
-the correct parameters to move on to the next step. If not ... keep
-experimenting.
+transmissions from your device.  
 
-There's more that the *flex* decoder can do - for further information
+If you get output :-), it means you have
+the correct demodulation parameters and can move on to the next step. 
+
+If not :-( ... it 
+means your transmissions didn't trigger the flex decoder (ie it didn't 
+recognise your transmissions), so nothing was output.  You'll have to 
+experiment some more with the demodulation type and parameters.
+
+There's more that the *flex* decoder can do, including reading the specifications from a `conf`(*igure*) file  - for further information
 see the help output.
 
-- [ ] TODO mention config file options
-
 ##### Write a prototype callback handler
+
+Now that you know how to demodulate the transmissions, it's time to start
+writing a decoder for them.
 
 As explained in the (translated) French blog (and no doubt elsewhere as
 well)
@@ -533,24 +548,13 @@ well)
 It is also necessary to make a small change to `include/rtl_433.h` as
 well.  Walking through these steps in order :
 
-###### Create `src/devices/xc0324.c`
+###### Create `src/devices/digitech_xc0324.c`
 
-You can use `src/devices/newtemplate.c` (changing the filename
-appropriately of course) to get you started.  Or browse through the code
-for other devices for ideas.
+There are 2 essential elements in a protocol decoder, namely :
 
-Alternatively, follow the XC-0324 device.  The *final* version of 
-the C code can be found in `src/devices/digitech_xc0324.c` - the 
-first version was far simpler (after all, I just 
-wanted to confirm that I had the demodulation parameters correct and 
-that something (*anything!*) was happening when I ran `rtl_433` with my 
-prototype device handler over my test data).
-
-There are 2 essential elements, namely :
-
-* specify for `rtl_433` the demodulation required (you do this by creating 
-  an `r_device` - `rtl_433` uses this to demodulate the transmission
-  and turn it into a collection of bits, which it puts into a `bitbuffer_t`
+* specify the modulation so `rtl_433` can demodulate the transmission
+  (i.e create an `r_device` which tells `rtl_433` how to convert the 
+  transmission into a collection of bits, which it puts in a `bitbuffer_t`
   structure), and
 * provide a `decode_fn` (it used to be described as a callback function) 
   which will receive the `bitbuffer_t` and perform 
@@ -558,19 +562,28 @@ There are 2 essential elements, namely :
   of your decode function, in order to invoke it once it has demodulated 
   the transmission, so that address is part of the `r_device` definition.
 
-My initial `decode_fn` (`xc0324_callback`) was **very** basic, nothing more than
+You can use `src/devices/newtemplate.c` (changing the filename
+appropriately of course) to get you started.  Or browse through the code
+for other devices for ideas.
 
-- [ ] TODO update arguments
+Alternatively, follow the XC-0324 device code.  The *final* version of 
+the C code can be found in `src/devices/digitech_xc0324.c`.
+ 
+The first version was far simpler (after all, I just 
+wanted to confirm that I had the demodulation parameters correct and 
+that something (*anything!*) was happening when I ran `rtl_433` with my 
+prototype device handler over my test data). So my initial 
+`decode_fn` (`xc0324_callback`) was nothing more than
 
 ```
-static int xc3024_callback(bitbuffer_t *bitbuffer)
+static int xc3024_callback(r_device *decoder, bitbuffer_t *bitbuffer)
 {
     /*
      * Early debugging aid to see demodulated bits in buffer and
      * to determine if your width settings are matched and firing
      * this callback.
      */
-     fprintf(stderr,"xc3024 callback:\n");
+     fprintf(stderr,"xc3024 callback was triggered :-) \n");
      bitbuffer_print(bitbuffer);
 }
 ```
@@ -580,13 +593,14 @@ own example device.  For the XC-0324, based on the information above,
 the `r_device` structure looks like:
 
 ```
-r_device xc0324 = {
-    .name           = "XC0324",
+r_device digitech_xc0324 = {
+    .name           = "Digitech XC-0324 temperature sensor",
     .modulation     = OOK_PULSE_PPM,
-    .short_width    = 190*4, //(130 + 250)/2  * 4
-    .long_width     = 300*4,
-    .reset_limit    = 300*4*2,
-    .fn_callback    = &xc0324_callback,
+    .short_width    = 520, // = 130 * 4
+    .long_width     = 1000, // = 250 * 4
+    .reset_limit    = 3000,
+    .decode_fn      = &xc0324_callback,
+    .disabled       = 1, // stop debug output from spamming unsuspecting users
 };
 ```
 
@@ -594,7 +608,7 @@ r_device xc0324 = {
 the `-X` approach accepted `OOK_PPM`, but the `.r_device`
 requires `OOK_PULSE_PPM`)
 
-###### Declare the new decoder to rtl_433 `include/rtl_433_devices.h`
+###### Declare the new decoder to rtl_433, in `include/rtl_433_devices.h`
 
 It was straightforward to add the definition of the new device handler,
 I just inserted an extra line in the file at the obvious place
@@ -602,29 +616,29 @@ I just inserted an extra line in the file at the obvious place
 ```
 	...
 	DECL(wt1024) \
-	DECL(xc0324)
+	DECL(digitech_xc0324)
 	...
 ```
 
-###### Tell the compiler about your files `src/CMakeLists.txt` and `Makefile.am`
+###### Tell the compiler about your files, in `src/CMakeLists.txt` and `Makefile.am`
 
 Amending these two files was equally simple :
 
 ```
 	...
 	devices/x10_sec.c
-	devices/xc0324.c
+	devices/digitech_xc0324.c
 	...
 ```
 and
 ```
     ...
     devices/x10_sec.c \
-    devices/xc0324.c
+    devices/digitech_xc0324.c
     ...
 ```
 
-###### Reserve space in rtl_433's list of known devices `include/rtl_433.h`
+###### Reserve space in rtl_433's list of known devices, in `include/rtl_433.h`
 
 Increase the size of the array that holds all the device 
 definitions, to make room for the new device handler
@@ -638,13 +652,13 @@ definitions, to make room for the new device handler
 
 ###### Finally recompile `rtl_433`
 
-First, fix any compiler warnings or errors  :-( that occur ! 
+First, fix any compiler warnings or errors  :-( that occur.
 
 I'm forever forgetting `;` s, mismatching 
 pairs of `{` `}`, and many other mistakes that competent C programmers 
 would never make - carefully reading the warning and error messages,
-plus a bit (well OK, a lot) of internet searching usually helped me 
-sort out the problems, and taught me something more about C along 
+plus a bit (well OK, a lot) of internet searching usually helps me 
+sort out the problems, and teaches me something more about C along 
 the way as well.
 
 Once compiled and invoked on my test data sets,
@@ -658,10 +672,11 @@ what `bitbuffer_print` did.
 
 Not surprisingly, `bitbuffer_print` just prints out the
 `bitbuffer`, which looks **remarkably** similar to the strings of hex
-characters produced by the `-X` option *flex* decoder!  
+characters produced by the `-X` option *flex* decoder.  
 
 You can find out more about the `bitbuffer_t` structure by reading 
 `/include/bitbuffer.h`
+
 - essentially it is an array of rows; each row containing an
 array(column) of bits that comprise part of the demodulated radio
 transmission.
@@ -670,33 +685,35 @@ The XC-0324 device handler grew from there as I learnt more about the XC-0324
 protocol, and about what various parts of the `rtl_433` codebase already
 do for you.
 
-~~Much of my development effort involved developing *trace* debug messages
-(eventually arriving at the "debug to csv" approach explained elsewhere),
-which made it simpler and quicker to explore the XC-0324 protocol itself.~~
-
-
 Once you got this far, it's *almost* time to see what your prototype decoder
 makes of your test data :-) 
 
-#### Batch process sets of test data files, generate csv files.
+##### Batch process sets of test data files, generate csv files.
 
 My debugging / deciphering strategy (copied from several helpful blog posts)
 involves repeatedly running my 'under development' device handler on the set of test files,
-using `-D` or `-DD` or `-DDD` arguments, incrementally adding new features
-until I had figured everything out.
+creating csv files, opening and manipulating them in a spreadsheet package, and 
+incrementally adding new features and debug level trace messages until I figure everything out.
 
-> **Historical aside*** In earlier drafts of this tutorial (and earlier versions of the digitech_xc0324
-> decoder) I used a shell script to let me batch process my collection of test 
-> files, and one-off hand-crafted C code in the decoder to acquire the file
-> names (for labelling purposes), and to write out "csv" style `printf` trace 
-> messages which I filtered using `grep` before saving  and then reading 
-> into a spreadsheet.
->
-> But the **very** helpful and patient folk (I'm thinking of @zuckschwerdt here) 
-> responsible for `rtl_433` tidied up my concepts enormously and added extra 
-> features that mean it is now entirely possible to do 
-> development work using only the inbuilt features of `rtl_433`. So the current
-> tutorial explains how to do that.
+If you experimented with `rtl_433` earlier, you'll know that 
+there are quite a range of output types - csv, json, and syslog
+(network message style) outputs are all possible.  A user specifies the output
+file type, at run time, using options after the `-F` argument.  `rtl_433` looks 
+after the production of each different type of output - the decoder 
+functions are isolated from that effort.
+
+Decoder functions do have to tell `rtl_433` what information to put into 
+output files, but they do that using generic functions from the `rtl_433` codebase.
+The main functions used in production systems are: 
+
+* `data_make` : creates a `data_t` structure (essentially a list of field 
+  names and values that are to be output - the person writing the decoder
+  specifies the names and values in the call to `data_make`) 
+* `data_append` and `data_prepend` : used to a much lesser extent, these add 
+  additional entries into the '`data_t` list, and  
+* `decoder_output_data` : passes the current instance of a `data_t` structure 
+  back to rtl_433 for output processing.
+
 
 - [ ] TO DO EXPLAIN `data_make`, `data_acquired_handler`, `output_fields` `-F csv:` etc
 
@@ -1366,3 +1383,20 @@ even encryption issue to consider).
 
 But hopefully this rather long exposition is enough to get you started
 on a career as an rtl_433 device reverse engineer.
+
+- [ ] Relocate this to a thanks section at the end
+
+> **Historical aside*** In earlier drafts of this tutorial (and earlier versions of the digitech_xc0324
+> decoder) I used a shell script to let me batch process my collection of test 
+> files, and one-off hand-crafted C code in the decoder to acquire the file
+> names (for labelling purposes), and to write out "csv" style `printf` trace 
+> messages which I filtered using `grep` before saving  and then reading 
+> into a spreadsheet.
+>
+> But the **very** helpful and patient folk (I'm thinking of @zuckschwerdt here) 
+> responsible for `rtl_433` tidied up my concepts enormously and added extra 
+> features that mean it is now entirely possible to do 
+> development work using only the inbuilt features of `rtl_433`. So the current
+> tutorial explains how to do that.~~
+
+
