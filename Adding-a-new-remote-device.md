@@ -1,3 +1,6 @@
+Simple doorbell, remote button, PIR, … devices are best added as flex decoders with a short .conf file.
+There are already [some conf files](https://github.com/merbanan/rtl_433/tree/master/conf), mostly you just need to change the timings.
+
 # How to use git to create new repositories by forking of rtl_433_tests and rtl_433
 
 ## Create a github account
