@@ -65,7 +65,7 @@ Your changes are now in the HEAD of your local working copy. To send those chang
 
 # How to analyse a recorded signal and create a new device specification
 
-To add a new remote device specification, you will need to implement the callback method declared in r_device, add your source file to src/devices, and your r_device to the rtl_433_devices.h header file. You also need to add the name of your source file to src/CMakeLists.txt and Makefile.am.  Also you may have to increase the MAX_PROTOCOLS in include/rtl_433.h.
+To add a new remote device specification, you will need to implement the callback method declared in r_device, add your source file to src/devices, and your r_device to the rtl_433_devices.h header file. You also need to add the name of your source file to src/CMakeLists.txt and Makefile.am.
 
 ### Analyse the signal
 **rtl_433 -A**
