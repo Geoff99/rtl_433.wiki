@@ -317,6 +317,7 @@ slight changes in a very strongly received signal,
 
 For the XC-0324, where the nominal transmission frequency is 
 433.9 MHz, a value of `-f 433920000` works well.
+
 ---
 
 #### Capture test files.
@@ -341,6 +342,7 @@ file that value belongs to!).  I spent a happy hour or two (spread over
 or so, and recording the corresponding values showing on the XC-0322 monitor.
 I could have been **much** quicker if I'd known what I needed to get from
 each experiment :-)
+
 ---
 
 A "good" set of test data should have:
@@ -383,6 +385,7 @@ how the digital to radio encoding works.
 ---
 **Tip** : Now is a good time to read up on I and Q signals, and quadrature
 modulation.
+
 ---
 
 Anyway, (with suitable caveats - I'm at the opposite end of the scale to
@@ -412,6 +415,7 @@ of pretty much the same amplitude, separated by gaps (signal OFF).
 **Tip** : Now's a good time to read through `include/pulse_demod.h` to learn
 about the wide variety of modulations `rtl_433` supports "out of the box",
 and what the parameters *mean* for each modulation type.
+
 ---
 
 Within OOK, there are (of course) numerous different ways of
@@ -501,6 +505,7 @@ the fact that the number of detected bits varied wildly between samples was a
 good hint that something was wrong with the (attempted) demodulation and 
 analysis.  Viewing the waveforms using Audacity helped me determine 
 what was "going wrong" with the signals from my "bad" sensor.
+
 ---
 
 #### Test the demodulation parameters
@@ -742,7 +747,9 @@ can send information to the rtl_433 output files.
 How a device decoder sends 
 field entries to rtl_433 output files in *production* mode is 
 [explained later](Write-arbitrary-fields-to-output-files-in-production-mode).
+
 ---
+
 If you experimented with `rtl_433` earlier, you'll know that 
 there are quite a range of output types - csv, json, and syslog
 (network message style) outputs are all possible.  A user specifies the output
@@ -785,6 +792,7 @@ and very flexible, hence easy to change as reverse engineering progresses.
 For technical reasons
 the trace message is limited to 60 characters long, but that is 
 quite sufficient for the iterative approach used in this tutorial.
+
 ---
 
 #### Look for patterns in the bits
@@ -956,6 +964,7 @@ is what you would get if you prepend a 0 bit to `0x5F`, ie
 shifted it right by 1 place in the bitbuffer - all the `0x2F` values come 
 from rows that are 149 or slightly more bits long.  The 148 bit rows 
 usually begin with `0x5F`.
+
 ---
 
 I plugged `0x5F` in as the first version (and it turned out to be right)
@@ -1155,6 +1164,7 @@ in the output) for comparison.
 ---
 **Tip** : Sort the csv file by observed temperature value.  It makes 
 sequential patterns in the data fields **much** easier to spot.
+
 ---
 
 It probably looks as if the correct decode for the temperature 
@@ -1248,6 +1258,7 @@ messages, I labelled the values as "OK" not as "correct" - some of them
 (where there had been a transmission glitch) were **not** actually
 correct.  But usually, over the 3 repeats of the message, there was
 at least one true value.
+
 ---
 
 Once all the fields had been deciphered, all that remained was
@@ -1283,6 +1294,7 @@ At the time of writing, `rtl_433` is under active development,
 so there is a slight possibility that the locations might change.
 If these file names are out of date, just browse the contents of the
 `/include/` directory.
+
 ---
 
 `data_make` can seem a bit overwhelming at first (it is *very* flexible), 
@@ -1361,6 +1373,7 @@ decoders to see if any of them can recognise the transmission, it is pretty
 important to `return 0;` (ie message not recognised) as soon as that can 
 be determined, or `return n`, where n is greater than zero if 
 the decoder does recognise the message.
+
 ---
 
 I put all that together into my device callback handler, and the job
@@ -1425,5 +1438,6 @@ of `rtl_433`.
 
 I am truly appreciative of the help I received (and it goes without saying 
 that any mistakes that remain are my responsibility alone)
+
 ---
 
