@@ -1,3 +1,6 @@
+Simple doorbell, remote button, PIR, … devices are best added as flex decoders with a short .conf file.
+There are already [some conf files](https://github.com/merbanan/rtl_433/tree/master/conf), mostly you just need to change the timings.
+
 # How to use git to create new repositories by forking of rtl_433_tests and rtl_433
 
 ## Create a github account
@@ -62,7 +65,7 @@ Your changes are now in the HEAD of your local working copy. To send those chang
 
 # How to analyse a recorded signal and create a new device specification
 
-To add a new remote device specification, you will need to implement the callback method declared in r_device, add your source file to src/devices, and your r_device to the rtl_433_devices.h header file. You also need to add the name of your source file to src/CMakeLists.txt and Makefile.am.  Also you may have to increase the MAX_PROTOCOLS in include/rtl_433.h.
+To add a new remote device specification, you will need to implement the callback method declared in r_device, add your source file to src/devices, and your r_device to the rtl_433_devices.h header file. You also need to add the name of your source file to src/CMakeLists.txt and Makefile.am.
 
 ### Analyse the signal
 **rtl_433 -A**
