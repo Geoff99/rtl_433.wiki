@@ -746,7 +746,7 @@ can send information to the rtl_433 output files.
 ###### Important aside
 How a device decoder sends 
 field entries to rtl_433 output files in *production* mode is 
-[explained later](./digitech_xc0324.README.md#write-arbitrary-fields-to-output-files-in-production-mode).
+[explained later](./digitech_xc0324.README#write-arbitrary-fields-to-output-files-in-production-mode).
 
 ---
 
