@@ -1,4 +1,4 @@
-## UNFINISHED WORK IN PROGRESS
+## Version 1 : Open for review and comment
 
 ## Deciphering Digitech XC-0324 transmissions and creating a rtl_433 decoder
 
@@ -18,7 +18,7 @@ be useful as starting point for someone who has just come across `rtl_433`
 and is interested in learning how to reverse engineer a new device and 
 develop a decoder for it.
 
-In **hindsight** the XC-03324 message
+In **hindsight** the XC-0324 message
 protocol is quite trivial (only 4 fields - a sync byte, a sensor id byte,
 temperature encoded in a byte and half (3 nibbles), and a checksum byte).
 So the code for actually decoding the transmissions is really quite
@@ -72,7 +72,7 @@ searches.
 ##### For those who like to know the answer first
 
 Each XC-0324 sensor transmits a pulse every 60 seconds, on frequency of
-(approx) 433.920 MHz.
+(approx) 433.900 MHz.
 
 The transmitted temperatures can be seen on a
 paired XC-0322 monitor.  A single monitor can display the temperatures
@@ -82,9 +82,9 @@ The radio transmissions are OOK (OnOffKeying) and individual bits are
 encoded using pulse position modulation (ie the gap widths contain the
 modulation information about each bit's value)
 
- * Each pulse is about 400 = 100*4 us
- * A short gap is (approx) 520 = 130*4 us, and represents a 0 bit
- * A long gap is (approx) 1000 = 250*4 us, and represents a 1 bit.
+ * Each pulse is about 400 us
+ * A short gap is (approx) 520 us, and represents a 0 bit
+ * A long gap is (approx) 1000 us, and represents a 1 bit.
  
 The protocol was deciphered using captured pulses from two sensors.
 See the test data in [rtl_433_tests/tests/XC-0324](https://github.com/merbanan/rtl_433_tests/tree/master/tests/XC-0324).
@@ -94,8 +94,8 @@ Audacity, has pretty stable I and Q values, ie little phase wandering):
 
 My newer transmitter seems less stable (ie within a single pulse, the I and
 Q components of the pulse signal appear to "rotate" through several cycles).
-The `rtl_433 -A -D` output correctly guesses the older transmitter modulation
-and gap parameters, but mistakes the newer transmitter as pulse width
+The `rtl_433 -A -vv` output correctly guessed the older transmitter modulation
+and gap parameters, but mistook the newer transmitter as pulse width
 modulation with "far too many" very short pulses.
 
 A package is 148 bits
@@ -135,7 +135,7 @@ the gameplan is:
 * Find the transmission frequency
 * Capture some test files and (**crucial**) record the corresponding
   values from the monitor for **each** file as it is captured.
-* Discover the radio encoding protocol that has been used transmit a
+* Discover the radio encoding protocol that has been used to transmit a
   sequence of bits as a radio signal.
 * Create a basic prototype callback handler, then
 * Iteratively:
@@ -280,16 +280,22 @@ Options to play with include
 * `-G` : invokes (ie tries out) all known decoders
 * `-f` to specify a frequency, or `-r` to specify a test file : specifies
   what signal the decoders run on
-* `-D` : emits debug level code
-* `-D -D` (or equivalently `-DD`) : emits more verbose debug code
+* `-v -v` : (or equivalently `-vv`) tells a decoder to emit verbose output
+* `-vvv`  : decoder emits more verbose (debug level) output
+* `-vvvv` : decoder emits very verbose (trace level) debug output
 * `-F csv:<filename>.csv` or `-F json:<filename>.json` : specifies 
   what type of output file(s) you want, and what to call them
-* `-K` : adds an identifying `tag` field to the output file(s), 
-  so you know which testfile they were generated from
+* `-K FILE` : includes an identifying `tag` field in the output file(s), 
+  so, when using the `-r` option to decode a set of test files, 
+  you can tell which testfile corresponds to which line of output
+* `-M bits` : tell the decoder debug utility functions to output 
+  messages in bit format as well as hex format
   
 There are many other options as well.  Much of `rtl_433` is
 self-documented, so **do** read through the various `-h` details, 
-and the topic specific *sub-help* entries it points towards.
+and the topic specific *sub-help* entries it points towards.  Since rtl_433
+is under active development, by the time you are reading this the options 
+available may well have been extended and improved.
 
 #### Find the transmission frequency.
 
@@ -300,10 +306,23 @@ experiments with my RTL-SDR dongle). The "waterfall" display also
 confirmed that the two sensors each transmitted new readings every 60
 seconds.
 
+---
+##### Tip : Offset the frequency slightly
+
+It is best to offset the frequency specified to rtl_433 (using the `- f` 
+argument) very slightly, say by about 20 KHz.  (I *think* this slight 
+"detuning" is to prevent rtl_433 from becoming too sensitive to very 
+slight changes in a very strongly received signal, 
+**but** that's just a guess on my part).  
+
+For the XC-0324, where the nominal transmission frequency is 
+433.9 MHz, a value of `-f 433920000` works well.
+---
+
 #### Capture test files.
 
 The mechanics of this are easy as well - `mkdir` and then `cd` to your
-chosen test data sub-directory and run `<path>/rtl_433 -a -t -f <frequency>`.
+chosen test data sub-directory and run `<path>/rtl_433 -S all -f <frequency>`.
 (You'll need to specify the `<path>` to where *your* compiled copy of 
 the `rtl_433` executable lives, of course. For brevity I'll omit the `<path>` 
 for the rest of the tutorial, and just write `./rtl_433`).
@@ -312,6 +331,9 @@ Use `./rtl_433 -h` to see other arguments you might like to use (and of
 course, try `./rtl_433 -G -f <frequency>` first - you might well be lucky
 and find your device has already has a callback handler).
 
+---
+##### Crucial point
+
 It is **crucial** to record exactly what value appears on the monitor
 when `rtl_433` reports that it is saving a test sample (and which test
 file that value belongs to!).  I spent a happy hour or two (spread over
@@ -319,6 +341,7 @@ file that value belongs to!).  I spent a happy hour or two (spread over
 or so, and recording the corresponding values showing on the XC-0322 monitor.
 I could have been **much** quicker if I'd known what I needed to get from
 each experiment :-)
+---
 
 A "good" set of test data should have:
 
@@ -346,15 +369,21 @@ have to do is figure out which transmission protocol the device uses,
 and with what parameters.
 
 In fact `rtl_433` even does it's best to guess the transmission
-protocol for you - that's what the `-a` option in the capture step does.
-Or even better (in my case), later on run your saved test files
-through the `-A` option !
+protocol for you.  You can use the `-a` option, or even better (in my case)
+the `-A` option.  These options *can* be used interactively, while capturing
+test data (but you should be pretty busy writing down the values corresponding 
+to each saved file, so I recommend running your saved test files
+through these option later on).  Use the `-r` option to specify the test file
+(or file**s** - `rtl_433` will accept wildcard names like `g*.cu8` as the 
+final parameter on the command line).
 
 But to understand that output, you have to know at least the basics of
 how the digital to radio encoding works.
 
+---
 **Tip** : Now is a good time to read up on I and Q signals, and quadrature
 modulation.
+---
 
 Anyway, (with suitable caveats - I'm at the opposite end of the scale to
 expert, so this is probably subtly wrong in many places, though
@@ -379,9 +408,11 @@ Looking at the waveform from the XC-0324 transmissions it pretty clearly
 uses OOK.  A transmission consists of a sequence of pulses (ie signal ON), all
 of pretty much the same amplitude, separated by gaps (signal OFF).
 
+---
 **Tip** : Now's a good time to read through `include/pulse_demod.h` to learn
 about the wide variety of modulations `rtl_433` supports "out of the box",
 and what the parameters *mean* for each modulation type.
+---
 
 Within OOK, there are (of course) numerous different ways of
 transmitting bits :
@@ -403,64 +434,74 @@ tell `rtl_433` *how* short is short, and *how* long is long.  Duration is
 measured in us (microseconds) and can be read (with care) from the
 Audacity output (provided you've set the sampling rate parameter
 correctly).  Or, now you know what it's talking about, you can also get
-these parameters from the `rtl_433 -A` Pulse Analyser output.
+these parameters from the `rtl_433 -A` Pulse Analyser output. To prevent
+confusion I also add `-R 0`, which prevents existing decoders from being 
+loaded and trying to decode the signals as well.
 
-- [ ] TODO make sure this is uptodate
 ```
-Registering protocol [114] "XC0324"
-Registered 1 out of 114 device decoding protocols
-Test mode active. Reading samples from file: g001_433.917M_250k.cu8
-Input format: CU8 IQ (2ch uint8)
-Detected OOK package	@ @0.000000s
+Registered 0 out of 120 device decoding protocols [ ]
+Test mode active. Reading samples from file: ../../../rtl_433_tests/tests/XC-0324/02/g001_433.917M_250k.cu8
+Detected OOK package	@0.046908s
 Analyzing pulses...
-Total count:  150,  width: 43809		(175.2 ms)
+Total count:  150,  width: 175.24 ms		(43809 S)
 Pulse width distribution:
- [ 0] count:  148,  width:   113 [108;117]	( 452 us)
- [ 1] count:    2,  width:    85 [85;86]	( 340 us)
+ [ 0] count:  148,  width:  452 us [432;468]	( 113 S)
+ [ 1] count:    2,  width:  340 us [340;344]	(  85 S)
 Gap width distribution:
- [ 0] count:   89,  width:   130 [128;157]	( 520 us)
- [ 1] count:   60,  width:   252 [250;255]	(1008 us)
+ [ 0] count:   89,  width:  520 us [512;628]	( 130 S)
+ [ 1] count:   60,  width: 1008 us [1000;1020]	( 252 S)
 Pulse period distribution:
- [ 0] count:   89,  width:   244 [218;270]	( 976 us)
- [ 1] count:   60,  width:   366 [364;368]	(1464 us)
+ [ 0] count:   89,  width:  976 us [872;1080]	( 244 S)
+ [ 1] count:   60,  width: 1464 us [1456;1472]	( 366 S)
 Level estimates [high, low]:  15939,     77
+RSSI: -0.1 dB SNR: 23.1 dB Noise: -23.3 dB
 Frequency offsets [F1, F2]:   16460,      0	(+62.8 kHz, +0.0 kHz)
 Guessing modulation: No clue...
+
 ```
 
 Even though the Pulse Analyser says it has no clue about the modulation
 (not sure why!) it is easy to see that:
 
-* almost all (148) of the pulses have similar widths (average 113 sample
-  units long)
-* the gap widths are split between (averages of) 130 and 252, and hence
+* almost all (148) of the pulses have similar widths (average 452 us long
+* the gap widths are split between (averages of) 520 and 1008 us, and hence
 * the pulse period (gap between successive pulses) is split between
-  244 (\~= 113 + 130) and 366 (\~= 113 + 252).
+  976 us (\~= 452 + 520) and 1464 us (\~= 452 + 1008).
 
 The gap is what varies and hence must carry the information about bits,
 so it certainly looks like PPM to me! And the parameters are easy enough to
 extract now.
 
-It helps to know that the signal was sampled at 250KHz, so 1
-sample unit lasts (1/ 250000) seconds = 4 us (microseconds), so, for
-example, a pulse of length 113 sampled units lasts for 113 * 4 us = 452 us
-(as reported in the Pulse Analyser output :-) ).
+If you are interested in the relationship between microseconds (us) and
+numbers of samples, it helps to know that the signal was sampled at 250KHz 
+(the default sample rate), so one sample unit lasts (1/ 250000) seconds = 
+4 us (microseconds), so, for example, a pulse of length 113 sampled units 
+lasts for 113 * 4 us = 452 us (as reported in the Pulse Analyser output :-) ).
 
+---
 **Reminder** If you haven't already, you can read more about the assorted demodulation 
 options that `rtl_433` supports,
 and how to pass this radio demodulation information to `rtl_433` by
 browsing through the comments in `include/pulse_demod.h`.
 
+---
+##### Aside about spotting samples not being demodulated properly
+
 NB. In the interest of not confusing anyone who is meticulous enough to
 check this `-A` output using the test samples in
 [rtl_433_tests/tests/XC-0324](https://github.com/merbanan/rtl_433_tests/tree/master/tests/XC-0324),
-I'll confess that I have selected an output from my "good" sensor to
+I'll mention that I selected an output from my "good" sensor to
 show above. The I and Q signal from my "bad" sensor is less stable (frequency
-wise), and the `-A` Pulse Analyser output is quite wrong and misleading
-for those signals.  One hint that something was wrong for the Analyser
-output for that "bad" sensor was that the number of detected bits varied
-wildly between samples.  Viewing the waveforms using Audacity confirmed
-my suspicions about the "bad" sensor.
+wise), and an earlier version of the `-A` Pulse Analyser output 
+used to be quite wrong and misleading for those signals (it detected 
+**lots** of very short pulses).  But between 
+my initial drafting of this entry and now, the Pulse Analyser has been 
+improved :-) Nonetheless, there was a useful lesson from the old output, namely 
+the fact that the number of detected bits varied wildly between samples was a 
+good hint that something was wrong with the (attempted) demodulation and 
+analysis.  Viewing the waveforms using Audacity helped me determine 
+what was "going wrong" with the signals from my "bad" sensor.
+---
 
 #### Test the demodulation parameters
 
@@ -471,42 +512,49 @@ explanatory help text about the flex decoder to your screen.
 From that output you find
 
 ```
+./rtl_433: option requires an argument -- 'X'
 Use -X <spec> to add a flexible general purpose decoder.
 
 <spec> is "key=value[,key=value...]"
 Common keys are:
-        name=<name> (or: n=<name>)
-        modulation=<modulation> (or: m=<modulation>)
-        short=<short> (or: s=<short>)
-        long=<long> (or: l=<long>)
-        ...
+	name=<name> (or: n=<name>)
+	modulation=<modulation> (or: m=<modulation>)
+	short=<short> (or: s=<short>)
+	long=<long> (or: l=<long>)
+    ...
 ```
 with each of those components further explained on the screen.
 
 For the digitech XC-0324, with information as found above, I ran :
 
 ```
-./rtl_433 -X "n=MYFIRSTTEST,m=OOK_PPM,s=520,l=1000,r=3000" -r <path_to_test_data>/g*.cu8
+./rtl_433 -R 0 -X "n=MYFIRSTTEST,m=OOK_PPM,s=520,l=1000,r=3000" -r <path_to_test_data>/g*.cu8
 ```
 
 I could equally well have had a look a live transmissions, by running
 
 ```
-./rtl_433 -X "n=LIVETEST,m=OOK_PPM,s=520,l=1000,r=3000" -F json:temp.flex.json -f 433922000
+./rtl_433 -R 0 -X "n=LIVETEST,m=OOK_PPM,s=520,l=1000,r=3000" -f 433920000
 ```
 
-By default, output comes out in csv format, and looks something like this.
+By default, output comes out in standard screen format, and looks something like this.
 
 ```
-@0.000000s : MYFIRSTTEST :	1 	:	1 	:	[	:	148 	:	5f64f440800f17d93d102003c5f64f440800f] 	:	[{148}5f64f440800f17d93d102003c5f64f440800f]
-```
+Disabling all device decoders.
+Registered 1 out of 120 device decoding protocols [ ]
+Test mode active. Reading samples from file: ../../../rtl_433_tests/tests/XC-0324/01/gfile001.cu8
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
 
-If you add the `-F json` option to the end of the call, the output
-arrives in json format, which provides some useful labels so you know
-what you are looking at :-)
+Tag       : gfile001.cu8
+time      : @0.046920s
+model     : MYFIRSTTEST
+count     : 1
+num_rows  : 1
+rows      : 
 
-```
-{"time" : "2018-11-13 16:33:44", "model" : "LIVETEST", "count" : 1, "num_rows" : 1, "rows" : [{"len" : 148, "data" : "5f64354080ce17d90d50203385f64354080ce"}], "codes" : ["{148}5f64354080ce17d90d50203385f64354080ce"]}
+len       : 149
+data      : 2fd177c040090bf45df0100242fd177c040090
+codes     : {149}2fd177c040090bf45df0100242fd177c040090
 ```
 
 This is a pretty quick and neat way of testing out the modulation
@@ -521,7 +569,8 @@ means your transmissions didn't trigger the flex decoder (ie it didn't
 recognise your transmissions), so nothing was output.  You'll have to 
 experiment some more with the demodulation type and parameters.
 
-There's more that the *flex* decoder can do, including reading the specifications from a `conf`(*igure*) file  - for further information
+There's (**lots**) more that the *flex* decoder can do, including reading the 
+specifications from a `conf`(*igure*) file  - for further information
 see the help output.
 
 #### Write a prototype callback handler
@@ -546,8 +595,7 @@ well)
 >  things, the modulation (and therefore the demodulator to use) and a
 >  1st level of encoding.
 
-It is also necessary to make a small change to `include/rtl_433.h` as
-well.  Walking through these steps in order :
+Walking through these steps in order :
 
 ##### Create `src/devices/digitech_xc0324.c`
 
@@ -568,7 +616,7 @@ appropriately of course) to get you started.  Or browse through the code
 for other devices for ideas.
 
 Alternatively, follow the XC-0324 device code.  The *final* version of 
-the C code can be found in `src/devices/digitech_xc0324.c`.
+the C code can be found in [`src/devices/digitech_xc0324.c`](https://github.com/merbanan/rtl_433/blob/master/src/devices/digitech_xc0324.c).
  
 The first version was far simpler (after all, I just 
 wanted to confirm that I had the demodulation parameters correct and 
@@ -588,6 +636,7 @@ static int xc3024_callback(r_device *decoder, bitbuffer_t *bitbuffer)
      */
      fprintf(stderr,"xc3024 callback was triggered :-) \n");
      bitbuffer_print(bitbuffer);
+     return 1;
 }
 ```
 
@@ -614,43 +663,36 @@ requires `OOK_PULSE_PPM`)
 ##### Declare the new decoder to rtl_433, in `include/rtl_433_devices.h`
 
 It was straightforward to add the definition of the new device handler,
-I just inserted an extra line in the file at the obvious place
+I just inserted an extra line in the file at the obvious place at the 
+end of the list (don't forget to add a "continuation" "\\" after the 
+previous last entry) 
 
 ```
 	...
-	DECL(wt1024) \
+	DECL(bresser_5in1) \
 	DECL(digitech_xc0324)
 	...
 ```
 
-##### Tell the compiler about your files, in `src/CMakeLists.txt` and `Makefile.am`
+##### Tell the compiler about your files, in `src/CMakeLists.txt` and `src/Makefile.am`
 
-Amending these two files was equally simple :
+Amending these two files was equally simple (note these lists are kept in 
+alphabetical order) :
 
 ```
 	...
-	devices/x10_sec.c
+	devices/danfoss.c
 	devices/digitech_xc0324.c
+	devices/dish_remote_6_3.c
 	...
 ```
 and
 ```
-    ...
-    devices/x10_sec.c \
-    devices/digitech_xc0324.c
-    ...
-```
-
-##### Reserve space in rtl_433's list of known devices, in `include/rtl_433.h`
-
-Increase the size of the array that holds all the device 
-definitions, to make room for the new device handler
-
-```
-...
-#define MAX_PROTOCOLS           114 
-// ie the existing 113 plus 1 for my prototype xc0324 protocol decoder
-...
+                       ...
+                       devices/danfoss.c \
+                       devices/digitech_xc0324.c \
+                       devices/dish_remote_6_3.c \
+                       ...
 ```
 
 ##### Finally recompile `rtl_433`
@@ -667,7 +709,7 @@ the way as well.
 Once compiled and invoked on my test data sets,
 
 ```
-./rtl_433 -R 114 -K -r <path_to_test_data>/g*.cu8
+./rtl_433 -R 120 -K -r <path_to_test_data>/g*.cu8
 ```
 this very basic device and decode function let me see 
 that my handler *was* being invoked :-) , and
@@ -693,49 +735,57 @@ makes of your test data so you can start reverse engineering it :-)
 But first it is useful to know a bit about the way decoder functions
 can send information to the rtl_433 output files.
 
-##### Writing to output files during development
+##### Writing to rtl_433 output files during *development*
 
-**Important aside** how a decoder sends arbitrary numbers of
-field entries to output files in production mode is explained later.
-
+---
+###### Important aside
+How a device decoder sends 
+field entries to rtl_433 output files in *production* mode is 
+[explained later](Write-arbitrary-fields-to-output-files-in-production-mode).
+---
 If you experimented with `rtl_433` earlier, you'll know that 
 there are quite a range of output types - csv, json, and syslog
 (network message style) outputs are all possible.  A user specifies the output
 file type, at run time, using options after the `-F` argument.  `rtl_433` looks 
-after the production of each different type of output - the decoder 
+after the production of each different type of output - the device decoder 
 functions are isolated from that effort.
 
-There are a number of specialised `decoder_output_...` functions,
-declared in `/include/decoder_utils.h`, that are **extremely** useful
-whilst reverse engineering a new device.  They allow a decoder function
-to include "trace" style messages in the output (csv, json or whatever),
-accompanied by a hex or binary representation of the whole bitbuffer, or
+It is possible to iteratively reverse engineer a device and develop a 
+device decoder using basic C functions (`printf` and the like), and indeed 
+that's what I did to begin with. 
+
+But there are a number of specialised `decoder_output_...` functions,
+which make life much simpler.  They are declared in 
+[`/include/decoder_utils.h`](https://github.com/merbanan/rtl_433/blob/master/include/decoder_util.h), 
+and are **extremely** useful whilst reverse engineering a new device.  
+They allow a decoder function to include "trace" style messages in the 
+output (csv, json or whatever),
+accompanied by a hex representation of the whole bitbuffer, or
 part of the bitbuffer (typically a single row, or an extract from 
-a single row).
+a single row).  If you execute `rtl_433` with the `-M bits` option, a binary
+representation is produced as well (I find this *so* useful that I recommend 
+**always** using the `-M bits` option during development!)
+
 
 The easiest way to see what each one does is to try them out.  My personal 
 favourites are :
 
-* `decoder_output_bitbufferf` : produces a hex representation of 
+* `decoder_output_bitbufferf` : produces a hex (and optional binary) representation of 
   the bitbuffer, plus a `printf` style formatted "trace"
    message, and
-* `decoder_output_bitrow_debugf` : produces a binary 
+* `decoder_output_bitrowf` : produces a hex (and optional binary) 
   representation of part (eg one row) of the bitbuffer, 
   plus a `printf` style formatted "trace" message.
 
-When using these functions, you don't have to worry about
- 
-* `data_make` / `decoder_output_data` nor
-* defining `output_fields`
- 
-(covered later under production mode output), `rtl_433` does 
-all that automatically, behind the scenes.  So these *development*
-style output functions are very easy to use, and very flexible, hence
-easy to change as reverse engineering progresses.  
+These *development* style output functions are very easy to use, 
+and very flexible, hence easy to change as reverse engineering progresses.  
 
-**Aside** For technical reasons
+---
+###### Aside 
+For technical reasons
 the trace message is limited to 60 characters long, but that is 
 quite sufficient for the iterative approach used in this tutorial.
+---
 
 #### Look for patterns in the bits
 
@@ -848,9 +898,9 @@ OK, now lets look at some data.
 #### Batch process sets of test data files, generate csv files.
 
 The debugging / deciphering strategy (copied from several helpful blog posts)
-involves repeatedly running an 'under development' device handler on the set of test files,
+involved repeatedly running an 'under development' device handler on the set of test files,
 creating csv files, opening and manipulating them in a spreadsheet package, and 
-incrementally adding new features and trace messages until I figure everything out.
+incrementally adding new features and trace messages until I figured everything out.
 
 #### Iteration 1 : Find the sync or preamble field, and message length
 
@@ -868,44 +918,60 @@ static int xc0324_callback(r_device *decoder, bitbuffer_t *bitbuffer)
     return 1;
 }
 ```
-then recompiled and ran
+then recompiled and ran 
 
 ```bash
-./rtl_433  -R 114 -F csv:temp.it1.csv -K -r <path_to_test_data>/g*.cu8
+./rtl_433  -R 120 -F csv:temp.it1.csv -K FILE -M bits -r <path_to_test_data>/g*.cu8
+```
+
+* `120` is the identity number my under development decoder was allocated 
+  by `rtl_433`
+* `-K FILE` tells rtl_433 to include a column in the spreadsheet "tagging" which
+  test file it processed to produce each line
+
+You can get a similar output by running the final Digitech XC-0324 decoder 
+in `-vvv` (very verbose) mode over test files from the subdirectories in 
+[rtl_433_tests/tests/XC-0324](https://github.com/merbanan/rtl_433_tests/tree/master/tests/XC-0324).
+
+(Usually, when a decoder is completed, all the debug and trace messages 
+are removed, to improve the run time efficiency and long term maintainability
+of `rtl_433`.  However, they were left in the Digitech XC-0324 decoder so that 
+keen readers of this tutorial could simulate what might be seen during the early
+stages of deciphering a new device, and developing a new decoder)
+
+```bash
+./rtl_433 -vvv -R 120 -F csv:temp.vvv.csv -K FILE -M bits -r <path_to_test_data>/g*.cu8
 ```
 
 I opened the "temp.it1.csv" file in a spreadsheet package, looked at a few lines and
 the hex value `0x5F` in byte 0 jumped out as a likely candidate.
 
-You can get a similar output by running the final decoder in `-DD` mode
-
-```bash
-./rtl_433 -DD -R 114 -F csv:temp.DD.csv -K -r <path_to_test_data>/g*.cu8
-```
-
-**Aside** Confession time : In the test files that made it to the
-trl_433_test repository, `0x2F` looks more likely - but luckily, when I was
+---
+###### Aside : Confession time 
+In the test files that made it to the
+rtl_433_test repository, `0x2F` looks more likely - but luckily, when I was
 working with my full set of over 240 test files, `0X5F` appeared much
 more frequently. If you are good at binary to hex you can see that `0x2F`
 is what you would get if you prepend a 0 bit to `0x5F`, ie
 shifted it right by 1 place in the bitbuffer - all the `0x2F` values come 
 from rows that are 149 or slightly more bits long.  The 148 bit rows 
 usually begin with `0x5F`.
+---
 
-So I plugged `0x5F` in as the first version (but it turned out to be right)
+I plugged `0x5F` in as the first version (and it turned out to be right)
 of the sync part of the message, and moved on.
 
-I took a guess at 48 for the message length (it seemed to be about right
+I also took a guess at 48 for the message length (it seemed to be about right
 for packages of 148 (sometimes plus a few) bits; it suggested 3 repeats
 and a small number of spacer bits) and luckily that also was right. If you
 stare very hard at the hex output for a row that has exactly 148 bits,
 ```
 5f 64 00 40 80 fb 17 d9 00 10 20 3e c5 f6 40 04 08 0f b
 ```
-you may spot that `5F 64 ...` repeats again about two thirds of the way
-through the transmission.  There is actually another repeat as well,
-but since it is offset by only 2 bits, it is pretty hard to see in
-the hex representation.
+you may spot that `5F 64 00 ...` repeats again about two thirds of the way
+through the transmission (look for `c5 f6 40 ...`.  There is actually 
+another repeat as well, but since it is offset by only 2 bits, it is 
+pretty hard to see in the hex representation.
 
 #### Iteration 2 : Find the sensor id field
 
@@ -917,6 +983,8 @@ The next version of the callback function looked like :
 #define XC0324_MESSAGE_BYTELEN    (XC0324_MESSAGE_BITLEN + 7) / 8
 #define XC0324_DEVICE_STARTBYTE   0x5F
 #define XC0324_DEVICE_MINREPEATS  3
+
+static const uint8_t preamble_pattern[1] = {XC0324_DEVICE_STARTBYTE};
 
 static int xc0324_callback(r_device *decoder, bitbuffer_t *bitbuffer)
 {
@@ -939,9 +1007,9 @@ static int xc0324_callback(r_device *decoder, bitbuffer_t *bitbuffer)
         while ((bitpos = bitbuffer_search(bitbuffer, r, bitpos,
                 (const uint8_t *)&preamble_pattern, 8))
                 + XC0324_MESSAGE_BITLEN <= bitbuffer->bits_per_row[r]) {
-            // DO SOMETHING
+            // DO SOMETHING - at this stage just say here I am :-) 
             bitbuffer_extract_bytes(bitbuffer, r, bitpos, b, XC0324_MESSAGE_BITLEN);
-            decoder_output_bitrow_debugf(decoder, b, XC0324_MESSAGE_BITLEN, 
+            decoder_output_bitrowf(decoder, b, XC0324_MESSAGE_BITLEN, 
               "XC0324: Found a message at bitpos %03d", bitpos);
             events++;
             bitpos += XC0324_MESSAGE_BITLEN;
@@ -951,35 +1019,34 @@ static int xc0324_callback(r_device *decoder, bitbuffer_t *bitbuffer)
 }
 ```
 
-
 This introduces some more of the machinery that rtl_433 provides.
 It :
 
 * loops over the rows in `bitbuffer` (there are `bitbuffer->num_rows` of them)
-* checks that there are at least 48 bits in the row (`bitbuffer->bits_per_row[r]`)
-* if so, uses `bitbuffer_search` to try and find the bit position of the
-  start of the preamble byte (`bitpos`), followed by another 48 bits 
+* checks that there are at least 48 bits in row `r` (`bitbuffer->bits_per_row[r]`)
+* if so, uses `bitbuffer_search` to try and find the bit position (`bitpos`)
+  of the start of the preamble byte, followed by another 48 bits 
   (ie the likely start of a message),
 * does "something*, then
-* jumps forward 48 bits and keeps looking for another preamble, until
-  there are less than 48 bits left (ie not enough for a message).
+* jumps forward 48 bits and keeps looking for another "preamble + 48 bit message",
+  until there are less than 48 bits left (ie not enough for a message).
 
-This **do something** as shown here was "have a look at what `bitbuffer_search`
+The **do something** as shown here was "have a look at what `bitbuffer_search`
 has found", using a couple more of the functions that `rtl_433` provides,
 namely :
 
 * `bitbuffer_extract_bytes` which does what its name suggests, and
-* `decoder_output_bitrow_debugf` which produces a binary representation
-  of the extracted message, plus a "trace" message saying where the message
-  was found.
+* `decoder_output_bitrowf` which produces a binary representation
+  of the extracted message, plus a `printf` style "trace" message saying 
+  where the message was found.
 
 You can see the type of output this generated by running:
 
 ```bash
-./rtl_433 -D -R 114 -F csv:temp.D.csv -K -r <path_to_test_data>/g*.cu8
+./rtl_433 -vv -R 120 -Mbits -F csv:temp.vv.csv -K -r <path_to_test_data>/g*.cu8
 ```
 
-Open the "temp.D.csv" file as a spreadsheet, and examine the hex and bit patterns.
+Open the "temp.vv.csv" file as a spreadsheet, and examine the hex and bit patterns.
 
 You can see that for most of the test data, three messages are being 
 detected and hence appear in the output csv file.  If I'd guessed too 
@@ -991,13 +1058,25 @@ hint to trial increasing the message length!).
 
 The 3 repeats were far from obvious before, because the 2 bit gap
 between the 1st and 2nd repeat of the message made the hex values in the
-middle of the message look quite different to the beginning and end.
+middle of the message look quite different to those from the the beginning 
+(1st repeat) and end (3rd repeat) of the transmission.
 
-Time to look for the sensor id field.
+In this simulated output I have "cheated" for you, and included a message containing
+the decoded temperature value.  In real life, at this stage of the process,
+I didn't know how to do that, so instead I had to manually edit (or for later 
+cycles, cut and paste) in the observed temperature value that I had written 
+down for each file name as it was saved.  Reminder : The `-K FILE` (or just 
+`-K`) run time option puts the file name in the spreadsheet's `tag` column for you.
+(You did write down **exactly** what the value showing on the Digitech XC-0322
+monitor was for each test data file as it was saved didn't you!  I learnt 
+that lesson the hard way).
+
+###### Time to look for the sensor id field.
 
 Since I have data from 2 sensors, the sensor id field should have (only)
 two values - and looking at the spreadsheet, byte 1 is an obvious
-candidate.
+candidate. (The test data repository contains some files saved by 
+another contributor, so there are three different sensor ids there).
 
 The prototype decoder is easily modified to examine this, by making
 the following alterations to the **do something** loop:
@@ -1018,7 +1097,7 @@ In the case of the data I collected myself, those values were "56" and "64", wit
 a rare "32" appearing once or twice. Thinking ahead, it is worth taking note of 
 messages where an "unusual" value ("32) appears, since they may have a 
 transmission error - which hopefully the error checking bytes (once I find them)
- will detect.
+will detect.
 
 #### Iteration 3 : Find and decipher the temperature field
 
@@ -1031,22 +1110,20 @@ candidate. (And with the logic of hindsight, as explained above,
 probably part of byte 3 as well).
 
 The tricky question was "how to extract the
-temperature from these bytes?"  This is where
+temperature from these bytes?"  This was where
 editing (or pasting) the true observed temperatures into the rows of the
 spreadsheet, then sorting by observed temperature became invaluable.
 
 If you ran earlier, 
 
 ```bash
-./rtl_433 -D -R 114 -F csv:temp.D.csv -K -r <path_to_test_data>/g*.cu8
+./rtl_433 -vv -R 120 -F csv:temp.vv.csv -K -r <path_to_test_data>/g*.cu8
 ```
 
-you may have noticed that the *debug* message it produces *cheats*, and 
-includes the final "true" answer in the "trace" message.  This 
+you will recall that the *debug* message it produces *cheats*, and 
+includes the final "true" temperature in the "trace" message.  This 
 **simulates** editing (or cut and pasting) the true values into the spreadsheet
-(which in real life you would do by by aligning the values recorded when 
-you collected the data against the names of the corresonding test files),
- and enables you to ry your hand at this reverse engineering step yourself,
+so you can to try out this reverse engineering step yourself,
 should you want to. Simply sort the data in the spreadsheet by the "trace"
 message.
 
@@ -1058,6 +1135,8 @@ each time.  Here (compressed into a single decode function, in reality
 I had multiple separate attempts) are a small sample of them.
 
 ```C
+    double temperature;
+    
     uint16_t wrong_temp1 = (uint16_t) b[2];
     int16_t wrong_temp2 = (int16_t) b[2];
     uint16_t wrong_temp3 = (uint16_t) reverse8(b[2]);
@@ -1065,22 +1144,27 @@ I had multiple separate attempts) are a small sample of them.
     uint16_t temp = ((uint16_t)(reverse8(b[3]) & 0x0f) << 8) | reverse8(b[2]) ;
     temperature = (temp / 10.0) - 40.0 ;
             
-    decoder_output_bitrow_debugf(decoder, b, XC0324_MESSAGE_BITLEN, 
+    decoder_output_bitrowf(decoder, b, XC0324_MESSAGE_BITLEN, 
       "Temps \"OK\" %05.1f C :bad %04d : %04d : %04d :bitpos %03d", 
       temperature, wrong_temp1, wrong_temp2, wrong_temp3, bitpos);
 ```
 
 I have also included the correct decode of temperature (labelled "OK"
-in the output) for comparison.  It probably looks as if it arrived
-out of nowhere. 
+in the output) for comparison.
 
-But if you 
+---
+**Tip** : Sort the csv file by observed temperature value.  It makes 
+sequential patterns in the data fields **much** easier to spot.
+---
 
-* sort the output by true observed value (in real life entered
-  manually, but here conveniently appearing at the start of the 
-  trace `msg` column), and 
+It probably looks as if the correct decode for the temperature 
+bytes appeared out of nowhere. 
+
+But if you : 
+
+* sort the output by observed temperature value, and 
 * focus on those 
-  test data rows where there is a run of consecutive observed 
+  test data rows where there is a run of consecutive 
  temperatures (look around 11.2 or 14.1 degrees), and 
 * stare at the bit patterns for long enough, 
  
@@ -1089,11 +1173,13 @@ changed (by 1) every time the temperature increased by 0.1 degrees C.
 
 Eventually I realised that this suggested something being transmitted 
 least significant bit first (ie the familiar - once I recognised it - 
-issue of "endianess").  A bit of searching revealed the `reverse8` 
+issue of "endianess").  
+
+A bit of searching revealed the `reverse8` 
 function in the `rtl_433` codebase designed exactly for reversing
 the order of bits in a byte.  This lead to `wrong_temp3` which 
 moves by the right amount and in the right direction every time the
-temerature incremements by 0.1 degrees C, albeit offset by a constant(ish) 
+temperature incremements by 0.1 degrees C, albeit offset by a constant(ish) 
 amount from the true value.  A bit more experimentation and
 thought, and finally realising that part of byte 3 was also involved
 and the temperature field encoding was solved.
@@ -1110,12 +1196,15 @@ constant in almost all my observations.  Not much I can deduce about it
 byte 5 is left, at the end of each message, just where I might expect to
 find the error check.  (Aside, luckily the XC-0324 doesn't seem to use
 byte level parity checks, otherwise it would have taken me **much**
-longer to spot the least significant bit first pattern for the
+longer to spot the reversed / "least significant bit first" pattern for the
 temperature field!).
 
-Initially I thought it might be some form of CRC check on the message.
-And rtl_433 provides a number of functions for calculating CRC's.
-So I perused other devices, did a quick tally to find out which CRC
+Initially I thought it might be some form of CRC (Cyclic Redundancy Check)
+check on the message.
+And `rtl_433` provides a number of functions for calculating CRC's.
+See [include/util.h](https://github.com/merbanan/rtl_433/blob/master/include/util.h) 
+for details.
+So I perused other device decoders, did a quick tally to find out which CRC
 methods and algorithms seemed to be popular, and tried them out on
 the XC-0324 message.  All to no avail!
 
@@ -1139,7 +1228,18 @@ work, but after some more gazing at bit patterns, I realised that
 the calculated temperature did not equal the observed one.
 Hence the checksum was doing its job, flagging a corrupted message.
 
-**Aside** - having easy access to the three repeats of a single
+`rtl_433` provides a utility function for calculating this type 
+of checksum, so the decode is easily specified as :
+```
+    uint8_t chksum;
+    chksum = xor_bytes(b, 5) // this should == b[5] for a good message
+    // or even better
+    chksum = xor_bytes(b, 6) // should == Ox00 for a good message
+```
+
+---
+###### Aside 
+Having easy access to the three repeats of a single
 message stacked one above the other in the spreadsheet made finding
 "bad" checksums easier - if all 3 agreed, the message was probably good!
 If 2 agreed and 1 was different, the different one was (probably) a
@@ -1148,8 +1248,9 @@ messages, I labelled the values as "OK" not as "correct" - some of them
 (where there had been a transmission glitch) were **not** actually
 correct.  But usually, over the 3 repeats of the message, there was
 at least one true value.
+---
 
-Now that all the fields have been deciphered, all that remains is
+Once all the fields had been deciphered, all that remained was
 to adjust the decoder to output them in production mode.
 
 ##### Write arbitrary fields to output files in production mode
@@ -1171,13 +1272,18 @@ The main functions used in production systems are:
 You can find more about these functions by reading the documentation /
 comments in the header files :
  
-* `/include/data.h` for the `data_t` related functions, and
-* `/include/decoder_util.h` for the output functions.
+* [`/include/data.h`](https://github.com/merbanan/rtl_433/blob/master/include/data.h) 
+  for the `data_t` related functions, and
+* [`/include/decoder_util.h`](https://github.com/merbanan/rtl_433/blob/master/include/decoder_util.h)
+  for the output functions.
 
-*Aside* : At the time of writing, `rtl_433` is under active development,
+---
+###### Aside
+At the time of writing, `rtl_433` is under active development,
 so there is a slight possibility that the locations might change.
 If these file names are out of date, just browse the contents of the
 `/include/` directory.
+---
 
 `data_make` can seem a bit overwhelming at first (it is *very* flexible), 
 but looking at simple examples helped me figure it out.  To show a 
@@ -1191,8 +1297,8 @@ here are what appears in an almost final version of `xc0324_callback`:
             "model",          "Device Type",     DATA_STRING, "Digitech XC0324",
             "id",             "ID",              DATA_STRING, id,
             "temperature_C",  "Temperature C",   DATA_FORMAT, "%.1f", DATA_DOUBLE, temperature,
-            "const_0x80",     "Constant ?",      DATA_INT,    const_byte4_0x80,
-            "checksum_status","Checksum status", DATA_STRING, XORchecksum ? "Corrupted" : "OK",
+            "flags",          "Constant ?",      DATA_INT,    flags,
+            "checksum_status","Checksum status", DATA_STRING, chksum ? "Corrupted" : "OK",
             "mic",            "Integrity",       DATA_STRING, "CHECKSUM",
              NULL);
     ...
@@ -1200,8 +1306,24 @@ here are what appears in an almost final version of `xc0324_callback`:
     return events;
 ```
 
-With that included in the decoder function, it is 
-ready to produce any output the user specifies at run time. 
+On each line, commas separate each entry.  The :
+
+* first entry is the name to be used in the `rtl_433` output file,
+* second entry is a pretty title for that field
+* "third" entry tells `rtl_433` what type of field to expect, and
+* "fourth" entry tells `rtl_433` which C variable from your device decoder   
+  contains the value of the output field.
+* "third" and "fourth" are in quotes, because other optional entries
+  can occur *after* the second entry, and *before* the "third" entry, eg
+  `DATA_FORMAT, "<a printf style data format specification>", ` . So really 
+  "third" means "second last", and "fourth" means "last".
+  
+The final line is a `NULL`, which is what `rtl_433` uses to terminate 
+the `data_t` structure (essentially a linked list) it creates for you.
+
+With that included in the decoder function, `rtl_433` is 
+ready to produce any output format (key/value, csv, json,...) 
+that the user specifies at run time. 
 
 Well, almost any output type. *csv* output is a bit special. For reasons I 
 won't explain (not complicated, just irrelevant) developers also have 
@@ -1216,7 +1338,7 @@ static char *output_fields[] = {
     "model",
     "id",
     "temperature_C",
-    "const_0x80",
+    "flags",
     "checksum_status",
     "mic",
     NULL
@@ -1229,283 +1351,53 @@ r_device digitech_xc0324 = {
 };
 ```
 
-*Small aside* : 
+---
+###### Important detail : the decoder return value
 You may have noticed a `return events;` statement slipped in after the
 `decoder_output_data` call. A decoder function (eg `xc0324_callback`)
 is supposed to return the number of messages it has successfully
 decoded.  Since `rtl_433` *could* be be trying upwards of 100 different
-decoders to see if any of them recognise the transmission, it is pretty
+decoders to see if any of them can recognise the transmission, it is pretty
 important to `return 0;` (ie message not recognised) as soon as that can 
 be determined, or `return n`, where n is greater than zero if 
 the decoder does recognise the message.
+---
 
 I put all that together into my device callback handler, and the job
 was done :-)
 
-
 #### The final device handler
 
-My final handler (with all the debug code and many of the comments
-excluded - if you want to see them, have a look at
-`rtl_433/src/devices/digitech_xc0324.c`) looks like :
+My final device decoder (callback handler) can be see in 
+[`rtl_433/src/devices/digitech_xc0324.c`](https://github.com/merbanan/rtl_433/blob/master/src/devices/digitech_xc0324.c)
+
+It looks a bit more complex than the explanation developed above - but that
+is mostly because of the debug and trace messages that have been left in 
+the code so you can *simulate* different stages of the deciphering process,
+as described earlier.  The trace messages are wrapped in `if` blocks 
+similar to :
 
 ```
-/* Decoder for Digitech XC-0324 temperature sensor.
- *
- * Copyright (C) 2018 Geoff Lee
- *
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2 of the License, or
- * (at your option) any later version.
- *
- */
- 
-/*
- * Digitech XC-0324 device
- *
- * The encoding is pulse position modulation 
- *(ie gap width contains the modulation information)
- * pulse is about 100*4 us
- * short gap is (approx) 130*4 us
- * long gap is (approx) 250*4 us
- 
- * Deciphered using two transmitters.
- * 
- * A transmission package is 148 bits 
- * (plus or minus one or two due to demodulation or transmission errors)
- * 
- * Each transmission contains 3 repeats of the 48 bit message,
- * with 2 zero bits separating each repetition.
- * 
- * A 48 bit message consists of :
- * byte 0 = preamble (for synchronisation), 0x5F
- * byte 1 = device id
- * byte 2 and the first nibble of byte 3 encode the temperature 
- *     as a 12 bit integer,
- *     transmitted in least significant bit first order
- *     in tenths of degree Celsius
- *     offset from -40.0 degrees C (minimum temp spec of the device)
- * byte 4 is constant (in all my data) 0x80
- *     ~maybe~ a battery status ???
- * byte 5 is a check byte (the XOR of bytes 0-4 inclusive)
- *     each bit is effectively a parity bit for correspondingly positioned bit
- *     in the real message
- * 
- */
-
-// This decoder is associated with a (forthcoming) tutorial entry in the
-// rtl_433 wiki describing the way the transmissions were deciphered.
-//
-// The tutorial is "by a newbie, for a newbie", ie intended to assist newcomers
-// who wish to learn how to decipher a new device, and develop a rtl_433 device
-// decoder from scratch for the first time.
-//
-// To illustrate stages in the deciphering process, this decoder includes some
-// debug style trace messages that would normally be removed. Specifically,
-// running this decoder with debug level :
-//    `-DD` simulates what might be seen early in the deciphering process, when
-//         only the modulation scheme and parameters have been discovered,
-//    `-D` simulates what might be seen once the synchronisation/preamble and
-//         message length has been uncovered, and it is time to start work on
-//         deciphering individual fields in the message,
-//     with no debug flags set provides the final (production stage) results,
-//     and
-//    `-DDD` is a special "finished development" output.  It provides a file of
-//         reference values, to be included with the test data for future
-//         regression test purposes.
-
-
-#include "decoder.h"
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
-#define XC0324_DEVICE_BITLEN      148
-#define XC0324_MESSAGE_BITLEN     48
-#define XC0324_MESSAGE_BYTELEN    (XC0324_MESSAGE_BITLEN + 7)/ 8
-#define XC0324_DEVICE_STARTBYTE   0x5F
-#define XC0324_DEVICE_MINREPEATS  3
-
-
-
-static const uint8_t preamble_pattern[1] = {XC0324_DEVICE_STARTBYTE};
-
-static uint8_t calculate_XORchecksum(uint8_t *b, int length)
-{
-    // b[5] is a check byte, the XOR of bytes 0-4.
-    // ie a checksum where the sum is "binary add no carry"
-    // Effectively, each bit of b[5] is the parity of the bits in the 
-    // corresponding position of b[0] to b[4]
-    // NB : b[0] ^ b[1] ^ b[2] ^ b[3] ^ b[4] ^ b[5] == 0x00 for a clean message
-    uint8_t XORchecksum = 0x00;
-    int byteCnt;
-    for (byteCnt=0; byteCnt < length; byteCnt++) {
-        XORchecksum ^= b[byteCnt];
-    }
-    return XORchecksum;
-}
-
-/// @param *data : returns the decoded information as a data_t * 
-static int decode_xc0324_message(r_device *decoder, bitbuffer_t *bitbuffer,
-  unsigned row, uint16_t bitpos, const int latest_event, data_t **data)
-{
-    uint8_t b[XC0324_MESSAGE_BYTELEN];
-    char id [4] = {0};
-    double temperature;
-    uint8_t const_byte4_0x80;
-    uint8_t XORchecksum; // == 0x00 for a good message
-    char time_str[LOCAL_TIME_BUFLEN];
-    
-    // Extract the message
-    bitbuffer_extract_bytes(bitbuffer, row, bitpos, b, XC0324_MESSAGE_BITLEN);
-    
-    // Examine the XORchecksum and bail out now if not OK to save time
-    XORchecksum = calculate_XORchecksum(b, 6);
-    if (XORchecksum != 0x00) {
-        if (decoder->verbose == 1) {
-            // Output the "bad" message (only for message level deciphering!)
-            decoder_output_bitrow_debugf(decoder, b, XC0324_MESSAGE_BITLEN,
-              "checksum = 0x%02X not 0x00 <- XC0324:D row %d bit %d",
-              XORchecksum, row, bitpos);
-        }
-        return 0;
-    }
-    
-    // Extract the id as hex string
-    snprintf(id, 3, "%02X", b[1]);
-    
-    // Decode temperature (b[2]), plus 1st 4 bits b[3], LSB first order!
-    // Tenths of degrees C, offset from the minimum possible (-40.0 degrees)
-    uint16_t temp = ((uint16_t)(reverse8(b[3]) & 0x0f) << 8) | reverse8(b[2]) ;
-    temperature = (temp / 10.0) - 40.0 ;
-    
-    //Unknown byte, constant as 0x80 in all my data
-    // ??maybe battery status??
-    const_byte4_0x80 = b[4];
-    
-    // Create the data structure, ready for the decoder_output_data function.
-    // Separate production output (decoder->verbose == 0)
-    // from (simulated) deciphering stage output (decoder->verbose > 0)
-    if (!decoder->verbose) { // production output 
-        *data = data_make(
-            "model",          "Device Type",     DATA_STRING, "Digitech XC0324",
-            "id",             "ID",              DATA_STRING, id,
-            "temperature_C",  "Temperature C",   DATA_FORMAT, "%.1f", DATA_DOUBLE, temperature,
-            "const_0x80",     "Constant ?",      DATA_INT,    const_byte4_0x80,
-            "checksum_status","Checksum status", DATA_STRING, XORchecksum ? "Corrupted" : "OK",
-            "mic",            "Integrity",       DATA_STRING, "CHECKSUM",
-             NULL);
-    }
-
-    // Output (simulated) message level deciphering information..
     if (decoder->verbose == 1) {
-        decoder_output_bitrow_debugf(decoder, b, XC0324_MESSAGE_BITLEN,
-          "Temp was %4.1f <- XC0324:D row %03d bit %03d",
-          temperature, row, bitpos);
+        // Output a -vv level message
+        decoder_output_bitrowf(decoder, b, XC0324_MESSAGE_BITLEN,
+          "checksum = 0x%02X not 0x00 <- XC0324:vv row %d bit %d",
+          chksum, row, bitpos);
     }
-    // Output "finished deciphering" reference values for future regression tests.
-    if ((decoder->verbose == 3) & (latest_event == 0)) {
-        //info from this first successful message is enough
-        decoder_output_messagef(decoder,
-          "XC0324:DDD Reference -> Temperature %4.1f C; sensor id %s",
-          temperature, id);
-    }
-    return 1; // Message successfully decoded
-}
-
-
-// List of fields to appear in the `-F csv` output
-static char *output_fields[] = {
-    "model",
-    "id",
-    "temperature_C",
-    "const_0x80",
-    "checksum_status",
-    "mic",
-    "message_num",
-    NULL
-};
-
-static int xc0324_callback(r_device *decoder, bitbuffer_t *bitbuffer)
-{
-    int r; // a row index
-    uint16_t bitpos;
-    int result;
-    int events = 0;
-    data_t *data = NULL;
-    
-    // Only for initial package level deciphering / debug.
-    if (decoder->verbose == 2) {
-        // Verbosely print the bitbuffer to stderr, 
-        bitbuffer_debugf(bitbuffer, "XC0324:DD Hex and binary version ");
-        // And output each row to csv, json or whatever was specified.
-        for (r = 0; r < bitbuffer->num_rows; ++r) {
-            decoder_output_bitrow_debugf(decoder, bitbuffer->bb[r], bitbuffer->bits_per_row[r],
-              "XC0324:DD row %03d", r);
-        }
-    }
-    //A clean XC0324 transmission contains 3 repeats of a message in a single row.
-    //But in case of transmission or demodulation glitches, 
-    //loop over all rows and check for salvageable messages.
-    for (r = 0; r < bitbuffer->num_rows; ++r) {
-        if (bitbuffer->bits_per_row[r] < XC0324_MESSAGE_BITLEN) {
-            // bail out of this "too short" row early
-            if (decoder->verbose == 1) {
-                // Output the bad row, only for message level debug / deciphering.
-                decoder_output_bitrow_debugf(decoder, bitbuffer->bb[r], bitbuffer->bits_per_row[r],
-                  "Bad message need %d bits got %d <- XC0324:D row %d bit %d",
-                  XC0324_MESSAGE_BITLEN, bitbuffer->bits_per_row[r], r, 0);
-            }
-            continue; // to the next row  
-        }
-        // We have enough bits so search for a message preamble followed by 
-        // enough bits that it could be a complete message.
-        bitpos = 0;
-        while ((bitpos = bitbuffer_search(bitbuffer, r, bitpos,
-          (const uint8_t *)&preamble_pattern, 8))
-          + XC0324_MESSAGE_BITLEN <= bitbuffer->bits_per_row[r]) {
-            events += result = decode_xc0324_message(decoder, bitbuffer,
-              r, bitpos, events, &data);
-            // Keep production output (decoder->verbose == 0) separate from 
-            // (simulated) development stage output (decoder->verbose > 0)
-            if (result & !decoder->verbose) { // Production output
-                data_append(data, "message_num",  "Message repeat count",
-                  DATA_INT, events, NULL);
-                decoder_output_data(decoder, data);
-            }
-            // Uncomment the following `return` to break after first successful
-            // message, instead of processing up to 3 identical repeats.
-            //return events;
-            bitpos += XC0324_MESSAGE_BITLEN;
-        }
-    }
-    // (Only) for future regression tests.
-    if ((decoder->verbose == 3) & (events == 0)) {
-        decoder_output_messagef(decoder, "XC0324:DDD Reference -> Bad transmission");
-    }
-    return events;
-}
-
-
-r_device digitech_xc0324 = {
-    .name           = "Digitech XC-0324 temperature sensor",
-    .modulation     = OOK_PULSE_PPM,
-    .short_width    = 520, // = 130 * 4
-    .long_width     = 1000, // = 250 * 4
-    .reset_limit    = 3000,
-    .decode_fn      = &xc0324_callback,
-    .disabled       = 1, // stop debug output from spamming unsuspecting users
-    .fields         = output_fields,
-};
 
 ```
+
+`decoder -> verbose` is a variable which is controlled by the `-v` run time
+flags :
+
+* `-vv` results in `decoder -> verbose` having value `1`,
+* `-vvv` results in `decoder -> verbose` having value `2`, and
+* `-vvvv` results in `decoder -> verbose` having value `3`
 
 ### 5. Conclusion
 
 There are definitely cleverer ways of finding the fields and deciphering
-their encoding (for eg I've seen reference to using genome sequencing
+their encoding (for example I've seen reference to using genome sequencing
 software to decipher where the fields are - sounds really neat and
 certainly something that would be fun to research later).  And more
 complex messages (eg more fields, perhaps security and
@@ -1514,78 +1406,24 @@ even encryption issue to consider).
 But hopefully this rather long exposition is enough to get you started
 on a career as an rtl_433 device reverse engineer.
 
-- [ ] Convert this to a proper thanks section 
+---
+###### Very important 
 
-> **Historical aside*** In earlier drafts of this tutorial (and earlier versions of the digitech_xc0324
-> decoder) I used a shell script to let me batch process my collection of test 
-> files, and one-off hand-crafted C code in the decoder to acquire the file
-> names (for labelling purposes), and to write out "csv" style `printf` trace 
-> messages which I filtered using `grep` before saving  and then reading 
-> into a spreadsheet.
->
-> But the **very** helpful and patient folk (I'm thinking of @zuckschwerdt here) 
-> responsible for `rtl_433` tidied up my concepts enormously and added extra 
-> features that mean it is now entirely possible to do 
-> development work using only the inbuilt features of `rtl_433`. So the current
-> tutorial explains how to do that.~~
+Finally, I must finish with a **BIG** thank you to the **very** helpful and 
+patient folk responsible for `rtl_433`.
 
+My initial version of a decoder was a messy and rather "hackish" mix of C code
+with "raw" `printf` statements and shell scripts, with redirections and filters
+to create the csv output files that I used while deciphering the XC-0324 message 
+protocol.
+  
+@zuckschwerdt patiently (and very responsively) coached and tutored me, tidied up
+my code and concepts enormously, and even developed and added extra utility 
+functions to the `rtl_433` codebase so that now it is possible to follow the 
+reverse-engineering approach described herein using only the inbuilt features 
+of `rtl_433`. 
 
-#### OLD STUFF to be deleted soon
+I am truly appreciative of the help I received (and it goes without saying 
+that any mistakes that remain are my responsibility alone)
+---
 
-The debug messages from this device handler emit a "debug to csv" format
-line. This is essentially a prettily formatted hex and bit pattern version
-of (part of) the bitbuffer.
-
- * `-DD` echoes the whole package, row by row.
- * `-D` echoes one line per decoded message from a package. (ie up to 3 lines
-    for the XC-0324)
- * `-DDD` echoes the decoded reference values (temperature and sensor id).
-
-Here are sample extracts of "debug to csv" lines:
-
-From `-DD` (the full csv line would usually contain 148 bits, ie
-19 data columns)
-
-- [ ] TODO Update with final versions
-```
-g001_433.92M_250k.cu8, XC0324:D Package, nr[1] r[00] nsyn[00] nc[149] ,at bit [000], 5F 0101 1111, 64 0110 0100, CC 1100 1100, 40 0100 0000, 80 1000 0000, 37 0011 0111, 17 0001 0111,
- ```
-
-From `-D` (full csv line covers 48 bits, ie 6 data columns)
-```
-g001_433.92M_250k.cu8, XC0324:DD  Message, nr[1] r[00] nc[149] ,at bit [000], 5F 0101 1111, 64 0110 0100, CC 1100 1100, 40 0100 0000, | 80 1000 0000
-```
-
-From `-DDD`
-```
-g001_433.92M_250k.cu8, XC0324:DDD Reference Values, Temperature 16.3 C, sensor id 64
-```
-
-The `tag` column of the spreadsheet contains the test filename responsible 
-for this bitbuffer (more on that below).
-
-The third and fourth columns (in `-D` and `-DD` outputs) provide information
-about what part of the bitbuffer is on display, and the remaining columns
-are data columns from the bitbuffer.
-
-To make use of these debug outputs I have a bash script (called
-`exam.sh`), located in the sub-directory where I have stored the test
-files.
-
-I use `exam.sh` as follows:
-
-```
-./exam.sh -D 2>&1 | grep "XC0324:" > xc0324.csv
-```
-
-adjusting
-
-  * `-D`, the debug level, and
-  * `"XC0324:"`, the `grep` pattern
-
-appropriately to select what I want in the spreadsheet (`xc0324.csv`).
-
-so I'll say no more on that here.  Beyond noting that I began with the
-`-D` level csv files, and then worked up as I discovered more about the
-XC-0324 protocol, and embedded that learning into successive versions
-of `xc0324_callback`.
