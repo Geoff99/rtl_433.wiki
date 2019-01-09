@@ -268,7 +268,7 @@ It's obvious, but the first step is to become familiar with how to run
 `rtl_433`, and the options it already provides.
 
 From a (bash) shell, execute
-```
+```bash
 <path_to_compiled_executable>/rtl_433 <one or more options>
 ```
 
@@ -467,7 +467,7 @@ Guessing modulation: No clue...
 Even though the Pulse Analyser says it has no clue about the modulation
 (not sure why!) it is easy to see that:
 
-* almost all (148) of the pulses have similar widths (average 452 us long
+* almost all (148) of the pulses have similar widths (average 452 us long)
 * the gap widths are split between (averages of) 520 and 1008 us, and hence
 * the pulse period (gap between successive pulses) is split between
   976 us (\~= 452 + 520) and 1464 us (\~= 452 + 1008).
@@ -532,13 +532,13 @@ with each of those components further explained on the screen.
 
 For the digitech XC-0324, with information as found above, I ran :
 
-```
+```bash
 ./rtl_433 -R 0 -X "n=MYFIRSTTEST,m=OOK_PPM,s=520,l=1000,r=3000" -r <path_to_test_data>/g*.cu8
 ```
 
 I could equally well have had a look a live transmissions, by running
 
-```
+```bash
 ./rtl_433 -R 0 -X "n=LIVETEST,m=OOK_PPM,s=520,l=1000,r=3000" -f 433920000
 ```
 
@@ -629,7 +629,7 @@ that something (*anything!*) was happening when I ran `rtl_433` with my
 prototype device handler over my test data). So my initial 
 `decode_fn` (`xc0324_callback`) was nothing more than
 
-```
+```C
 #include "decoder.h"
 
 static int xc3024_callback(r_device *decoder, bitbuffer_t *bitbuffer)
@@ -649,7 +649,7 @@ The `src/devices/newtemplates.c` includes a `r_device` structure appropriate to 
 own example device.  For the XC-0324, based on the information above,
 the `r_device` structure looks like:
 
-```
+```C
 r_device digitech_xc0324 = {
     .name           = "Digitech XC-0324 temperature sensor",
     .modulation     = OOK_PULSE_PPM,
@@ -713,7 +713,7 @@ the way as well.
 
 Once compiled and invoked on my test data sets,
 
-```
+```bash
 ./rtl_433 -R 120 -K -r <path_to_test_data>/g*.cu8
 ```
 this very basic device and decode function let me see 
@@ -919,7 +919,7 @@ preamble - but it turns out not to be the case for the XC-0324.
 For this I made a small amendment to the protoype decoder function,
 so it used one of the `decode_output_` functions 
 
-```
+```C
 static int xc0324_callback(r_device *decoder, bitbuffer_t *bitbuffer)
 {
     decoder_output_bitbufferf(decoder, bitbuffer, "xc0324 Look for sync byte");
@@ -986,7 +986,7 @@ pretty hard to see in the hex representation.
 
 The next version of the callback function looked like :
 
-```
+```C
 #define XC0324_DEVICE_BITLEN      148
 #define XC0324_MESSAGE_BITLEN     48
 #define XC0324_MESSAGE_BYTELEN    (XC0324_MESSAGE_BITLEN + 7) / 8
@@ -1067,7 +1067,7 @@ hint to trial increasing the message length!).
 
 The 3 repeats were far from obvious before, because the 2 bit gap
 between the 1st and 2nd repeat of the message made the hex values in the
-middle of the message look quite different to those from the the beginning 
+middle of the message look quite different from those at the beginning 
 (1st repeat) and end (3rd repeat) of the transmission.
 
 In this simulated output I have "cheated" for you, and included a message containing
@@ -1077,7 +1077,7 @@ cycles, cut and paste) in the observed temperature value that I had written
 down for each file name as it was saved.  Reminder : The `-K FILE` (or just 
 `-K`) run time option puts the file name in the spreadsheet's `tag` column for you.
 (You did write down **exactly** what the value showing on the Digitech XC-0322
-monitor was for each test data file as it was saved didn't you!  I learnt 
+monitor was for **each** test data file as it was saved didn't you!  I learnt 
 that lesson the hard way).
 
 ###### Time to look for the sensor id field.
@@ -1240,7 +1240,7 @@ Hence the checksum was doing its job, flagging a corrupted message.
 
 `rtl_433` provides a utility function for calculating this type 
 of checksum, so the decode is easily specified as :
-```
+```C
     uint8_t chksum;
     chksum = xor_bytes(b, 5) // this should == b[5] for a good message
     // or even better
@@ -1302,7 +1302,7 @@ but looking at simple examples helped me figure it out.  To show a
 typical usage of `data_make` and `decoder_output_data` 
 here are what appears in an almost final version of `xc0324_callback`:
 
-```
+```C
     data_t *data = NULL;
     ...
     data = data_make(
@@ -1344,7 +1344,7 @@ to tell `rtl_433` which of the fields should appear in what order in any
 field names, and mentioning that in the `r_device` definition 
 as follows :
 
-```
+```C
 // List of fields to appear in the `-F csv` output
 static char *output_fields[] = {
     "model",
@@ -1390,7 +1390,7 @@ the code so you can *simulate* different stages of the deciphering process,
 as described earlier.  The trace messages are wrapped in `if` blocks 
 similar to :
 
-```
+```C
     if (decoder->verbose == 1) {
         // Output a -vv level message
         decoder_output_bitrowf(decoder, b, XC0324_MESSAGE_BITLEN,
